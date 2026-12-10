@@ -10,5 +10,5 @@ FROM eclipse-temurin:26-jre
 WORKDIR /app
 COPY --from=build /app/build/libs/app.jar app.jar
 COPY --from=build /app/build/libs/generator.jar generator.jar
-EXPOSE 8080
+EXPOSE 8081
 ENTRYPOINT ["java", "-jar", "app.jar"]
