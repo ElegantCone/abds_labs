@@ -1,6 +1,5 @@
 package org.itmo.backend.utils;
 
-import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
@@ -19,34 +18,6 @@ public final class ExceptionUtils {
 
     public static InvalidRequestException invalidParameter(String name) {
         return new InvalidRequestException("invalid \"" + name + "\" parameter");
-    }
-
-    public static long parseUnsigned(Map<String, Object> fields, String name) {
-        Object obj = fields.get(name);
-        if (!(obj instanceof Number)) {
-            throw invalid(name);
-        }
-        long value;
-        try {
-            value = obj instanceof BigInteger number ? number.longValueExact() : ((Number) obj).longValue();
-        } catch (ArithmeticException error) {
-            throw invalid(name);
-        }
-        if (value < 0) throw invalid(name);
-        return value;
-    }
-
-    public static long parseUInt(Map<String, Object> fields, String name) {
-        long value = parseUnsigned(fields, name);
-        //only < unsigned int
-        if (value > 0xffff_ffffL) throw invalid(name);
-        return value;
-    }
-
-    public static String optionalStringField(Map<String, String> fields, String name) {
-        var value = fields.get(name);
-        if (fields.containsKey(name) && (value == null || value.isBlank())) throw invalid(name);
-        return value;
     }
 
     public static LocalDate date(Object value, String name) {

@@ -4,7 +4,12 @@
 
 Backend-сервис вымышленной ЖКХ-компании для практики по курсу «Архитектура систем обработки больших данных».
 
-## Запуск проекта
+- [Лабораторная 1](#лабораторная-1)
+- [Лабораторная 2](#лабораторная-2) 
+
+## Лабораторная 1
+
+### Запуск проекта
 
 Проект запускается с помощью Makefile и следующей последовательности команд:
 
@@ -28,7 +33,7 @@ make stop
 **`make load` и `make setup` заменяют содержимое таблиц данными из CSV.**
 Повторная загрузка не создаёт дублей, поскольку перед импортом таблицы пересоздаются
 
-## Конфигурация
+### Конфигурация
 
 Все параметры хранятся в `.env.local`:
 
@@ -37,7 +42,7 @@ make stop
 
 Для запуска нужны Java 26 и переменные из `.env.local` в окружении процесса.
 
-## HTTP API
+### HTTP API
 
 Сервис работает без авторизации.
 Коллекция для ручного запуска: [`api/postman_collection.json`](api/postman_collection.json).
@@ -54,7 +59,7 @@ make stop
 | `GET /tariffs?date=2026-10-27`                                      | Действующая версия тарифа с наименьшим подходящим `id` |
 | `POST /realty/{id}/gauges`                                          | Установка или замена счётчика; `201` без тела          |
 
-### Изменение собственника
+#### Изменение собственника
 
 Хотя бы одно из полей `fio` и `phone` обязательно.
 `fio` не может состоять из пробелов, не должно быть явным null.
@@ -64,7 +69,7 @@ make stop
 ФИО обновляется через SCD 1. При смене телефона прежнее значение
 переходит в `phone_prev` (SCD 3); повтор того же номера не меняет `phone_prev`.
 
-### Показания
+#### Показания
 
 Обязательны `user_id`, `gauge_id`, `tariff_id`, `reading_date`, `day_kw`, `night_kw`.
 Числа передаются JSON-числами без дробной части. `day_kw` и `night_kw` находятся
@@ -76,7 +81,7 @@ make stop
 затем больший `gauge_id`.
 Порядок дат в ответе - по возрастанию
 
-### Счета и тарифы
+#### Счета и тарифы
 
 `limit` и `offset` — неотрицательные целые числа, по умолчанию `10` и `0`.
 Ответ содержит счета с указанными ограничениями и общее количество счетов без учета ограничений:
@@ -84,13 +89,13 @@ make stop
 Сортировка — по убыванию `created_at`; при одинаковом времени используются
 дополнительные поля для стабильной пагинации. `limit=0` возвращает пустую страницу.
 
-### Установка счётчика
+#### Установка счётчика
 
 Тело: `{"gauge_id":2}`. Поле обязательно, должно быть неотрицательным целым числом.
 При замене одним INSERT записываются копия старой строки с противоположным знаком и прежней версией, а также новая
 установка с `sign=1`, `version=v+1`. Если активной установки нет, версия равна `1`.
 
-## Схема ClickHouse
+### Схема ClickHouse
 
 DDL находится в [`initdb/ddl`](initdb/ddl). Для таблиц выбраны следующие ключи сортировки и партиционирование:
 
@@ -104,7 +109,7 @@ DDL находится в [`initdb/ddl`](initdb/ddl). Для таблиц выб
 | `fact_meter_readings` | `(realty_id, gauge_id, reading_date)` | `toYYYYMM(reading_date)`: месячные периоды и корректировки остаются в одной партиции |
 | `fact_invoice`        | `(realty_id, created_at, gauge_id)`   | `toYYYYMM(created_at)`: чтение счетов объекта по времени и обслуживание по месяцам   |
 
-## Генерация данных
+### Генерация данных
 
 `make gen` создаёт 7 CSV с заголовками в `data/` (папка исключена из git).
 Для запуска нужны Java 26, указанная в Gradle toolchain, и `make`; Gradle запускается через Wrapper.
@@ -122,7 +127,7 @@ Seed равен 42.
 счётчика начинаются с 0. Счета выставляются в конце месяца по сумме суточного
 расхода и действующей версии тарифа, срок оплаты — 10-е число следующего месяца.
 
-## Ручные сценарии SCD
+### Ручные сценарии SCD
 
 Для проверки работоспособности, были проведены проверки из таблицы ниже. В качестве исходного состояния сервис был запущен со штатным генератором через make
 
@@ -142,3 +147,153 @@ Seed равен 42.
 |-----------------------------------------------------|-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | У тарифа есть две версии с разными `valid_from`     | `SELECT id FROM dim_tariffs FINAL GROUP BY id HAVING count() >= 2` не пуст                    | 3 id: 1, 2, 3                                                                              |
 | В `fact_gauge_bindings` есть строка с `version ≥ 2` | есть (после замены счётчика). Считайте с `FINAL`: строки `sign = -1` при слиянии схлопываются | 100 записей по запросу `SELECT count(*) FROM fact_gauge_bindings final where version >= 2` |
+
+## Лабораторная 2
+
+[Коллекция Postman](api/postman_collection_2.json)
+
+[Java-продюсер](src/main/java/org/itmo/backend/streaming/MeterStreamer.java), [DDL приёма по шардам](initdb/ddl/kafka.sql), [таблица платежей](initdb/ddl/fact_payments.sql), [эндпоинт платежей](src/main/java/org/itmo/backend/api/RealtyController.java), [SQL-запросы дашборда](configs/grafana/dashboards/energosbyt.json) и [сценарии подготовки и очистки](initdb/scripts/run_sql.sh)
+
+### Запуск
+
+```bash
+make run
+make setup
+curl -fsS http://localhost:8081/ping
+make streamer-start
+```
+
+| Адрес                              | Сервис                   |
+|------------------------------------|--------------------------|
+| `localhost:8081`                   | HTTP API                 |
+| `localhost:8080`                   | Kafka UI                 |
+| `localhost:8123`, `localhost:9000` | HTTP и native-интерфейсы |
+| `localhost:9092`                   | Kafka                    |
+| `localhost:9090`                   | Prometheus               |
+| `localhost:3000`                   | Grafana                  |
+
+### HTTP API
+
+| Метод и путь                                                        | Результат                                                                   |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| `GET /ping`                                                         | `200` с пустым телом                                                        |
+| `GET /users/{id}`                                                   | Собственник                                                                 |
+| `GET /realty/{id}`                                                  | Объект                                                                      |
+| `GET /tariffs?date=2026-10-01`                                      | Тариф на дату                                                               |
+| `GET /realty/{id}/invoices?limit=10&offset=0`                       | Страница счетов и общее количество                                          |
+| `GET /realty/{id}/readings?date_from=2026-10-01&date_to=2026-10-31` | Последняя версия показания за каждый день включительно и количество записей |
+| `GET /realty/{id}/payments?limit=10&offset=0`                       | Платежи в порядке убывания `created_at` и общее количество платежей         |
+
+Неверные параметры возвращают `400`, отсутствующий объект — `404`. События показаний, включая корректировки, и платежи публикуются в Kafka.
+
+### Ручные проверки
+
+#### Показание легло на свой шард
+
+```bash
+send_reading 1250 '2026-10-01 20:01:00'
+ch energosbyt_ch1 "
+    SELECT hostName() AS host, day_kw
+    FROM clusterAllReplicas('energosbyt', energosbyt.fact_meter_readings) FINAL
+    WHERE realty_id = 1 AND reading_date = '2026-10-01'
+    ORDER BY host
+"
+```
+
+Объект `1` попал в `gauges_shard1` по правилу `(1 - 1) % 3 + 1 = 1`. После обработки сообщения запрос вернул две строки со значением `1250`, по одной на `ch1` и `ch2`.
+
+#### Репликация внутри шарда
+
+```bash
+ch energosbyt_ch1 "
+    SELECT hostName() AS host, count() AS readings
+    FROM clusterAllReplicas('energosbyt', energosbyt.fact_meter_readings) FINAL
+    GROUP BY host
+    ORDER BY host
+"
+```
+
+После полного прогона число показаний совпало на репликах внутри каждого шарда. На `ch1` и `ch2` было по 366064 строки, на `ch3` и `ch4` — по 364968, на `ch5` и `ch6` — по 364968.
+
+#### Корректировка из потока
+
+```bash
+send_reading 1260 '2026-10-01 20:02:00'
+ch energosbyt_ch1 "
+    SELECT reading_date, day_kw, created_at
+    FROM energosbyt.fact_meter_readings FINAL
+    WHERE realty_id = 1 AND reading_date = '2026-10-01'
+"
+```
+
+После обработки корректировки запрос вернул одну строку за `2026-10-01` со значением `1260` и `created_at = 2026-10-01 20:02:00`.
+
+#### Сервис лабы 1 работает на кластере
+
+```bash
+curl -fsS 'http://localhost:8081/realty/1/readings?date_from=2026-10-01&date_to=2026-10-01'
+```
+
+API вернул `count: 1` и одну запись в `readings` за `2026-10-01` со значением `day_kw: 1260`.
+
+#### Отказ второй реплики
+
+```bash
+docker compose --env-file .env.local stop energosbyt_ch2
+send_reading 1270 '2026-10-01 20:03:00'
+ch energosbyt_ch1 "
+    SELECT day_kw FROM energosbyt.fact_meter_readings FINAL
+    WHERE realty_id = 1 AND reading_date = '2026-10-01'
+"
+```
+
+Пока `ch2` был остановлен, `ch1` принял новое значение `1270`. Запускаем вторую реплику:
+
+```bash
+docker compose --env-file .env.local start energosbyt_ch2
+docker compose --env-file .env.local ps energosbyt_ch2
+```
+
+Как только `ch2` целиком поднимется, проверяем:
+
+```bash
+ch energosbyt_ch2 "SYSTEM SYNC REPLICA energosbyt.fact_meter_readings"
+ch energosbyt_ch1 "
+    SELECT hostName() AS host, day_kw
+    FROM clusterAllReplicas('energosbyt', energosbyt.fact_meter_readings) FINAL
+    WHERE realty_id = 1 AND reading_date = '2026-10-01'
+    ORDER BY host
+"
+```
+
+После восстановления обе реплики вернули `1270`.
+
+#### Платежи и собираемость
+
+```bash
+ch energosbyt_ch1 "
+    SELECT
+        (SELECT sum(price) FROM energosbyt.fact_payments_dist) AS paid,
+        (SELECT sum(price) FROM energosbyt.fact_invoice_dist) AS charged,
+        round(100.0 * paid / nullIf(charged, 0), 2) AS collected_pct
+"
+```
+
+В полном прогоне оплачено 6_626_713_770 из 7_354_371_495 копеек. Это 90,11% начислений. На панели «Собираемость по месяцам» суммы оплаты ниже начислений. [Дашборд Grafana](http://localhost:3000/d/energosbyt-lab2)
+
+#### Потребление читается со всех шардов
+
+```bash
+ch energosbyt_ch1 "
+    SELECT _shard_num AS shard, count() AS readings
+    FROM cluster('energosbyt', energosbyt.fact_meter_readings)
+    GROUP BY shard
+    ORDER BY shard
+"
+ch energosbyt_ch1 "
+    SELECT uniqExact(toStartOfMonth(reading_date)) AS months
+    FROM energosbyt.fact_meter_readings_dist
+"
+```
+
+При полном прогоне показания поступили на все три шарда. SQL-запрос и панель «Потребление по месяцам» показали 36 месяцев за период с ноября 2023 года по октябрь 2026 года. [Дашборд Grafana](http://localhost:3000/d/energosbyt-lab2)

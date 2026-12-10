@@ -20,6 +20,7 @@ dependencies {
     implementation(platform("org.springframework.boot:spring-boot-dependencies:4.0.9"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.apache.kafka:kafka-clients")
     runtimeOnly("com.clickhouse:clickhouse-jdbc:0.9.8:all")
     compileOnly("org.projectlombok:lombok:1.18.48")
     annotationProcessor("org.projectlombok:lombok:1.18.48")

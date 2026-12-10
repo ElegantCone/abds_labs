@@ -1,0 +1,275 @@
+{
+  "info": {
+    "name": "lab2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Ping",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/ping",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "ping"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2.1 User_ok",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/users/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3.1 Realty_200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5.1 Realty_readings_period_200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/1/readings?date_from=2026-10-01&date_to=2026-10-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "1",
+            "readings"
+          ],
+          "query": [
+            {
+              "key": "date_from",
+              "value": "2026-10-01"
+            },
+            {
+              "key": "date_to",
+              "value": "2026-10-01"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5.3 Realty_readings_period_400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/1/readings?date_from=2026-10-01&date_to=2026-09-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "1",
+            "readings"
+          ],
+          "query": [
+            {
+              "key": "date_from",
+              "value": "2026-10-01"
+            },
+            {
+              "key": "date_to",
+              "value": "2026-09-01"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "6.2 Realty_invoices_200 (with limit and offset)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/1/invoices?limit=1&offset=0",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "1",
+            "invoices"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "1"
+            },
+            {
+              "key": "offset",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "7.1 Tariffs_200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/tariffs?date=2026-10-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tariffs"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "2026-10-01"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9.1 Realty_payments_200 (with limit and offset)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/1/payments?limit=1&offset=0",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "1",
+            "payments"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "1"
+            },
+            {
+              "key": "offset",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9.2 Realty_payments_200(empty)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/1/payments?limit=0",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "1",
+            "payments"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9.3 Realty_payments_400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/1/payments?limit=-1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "1",
+            "payments"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "-1"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9.4 Realty_payments_404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/realty/999999/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "realty",
+            "999999",
+            "payments"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

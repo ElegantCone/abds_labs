@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS dim_realty
+CREATE TABLE IF NOT EXISTS dim_realty ON CLUSTER energosbyt
 (
     id         UInt64,
     address    String,
@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS dim_realty
     porch      UInt8,
     created_at DateTime
 )
-ENGINE = MergeTree()
-ORDER BY (address, id)
-SETTINGS enable_block_number_column = 1, enable_block_offset_column = 1;
+ENGINE = ReplicatedMergeTree('/clickhouse/tables/{shard}/dim_realty', '{replica}')
+ORDER BY id;
+
+CREATE TABLE IF NOT EXISTS dim_realty_dist ON CLUSTER energosbyt AS dim_realty
+ENGINE = Distributed('energosbyt', currentDatabase(), 'dim_realty', (id - 1) % 3);
