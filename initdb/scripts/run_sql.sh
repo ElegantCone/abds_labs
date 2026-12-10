@@ -50,7 +50,9 @@ wait_for() {
 cluster_ready() {
     [ "$(ch energosbyt_ch1 default --query "
         SELECT uniqExact(hostName()) FROM clusterAllReplicas('energosbyt', system.one)
-    " 2>/dev/null)" = 6 ]
+    " 2>/dev/null)" = 6 ] &&
+        ch energosbyt_ch1 default --receive_timeout=5 \
+            --query "SELECT count() FROM system.zookeeper WHERE path = '/'" >/dev/null 2>&1
 }
 
 topic_count_is() {

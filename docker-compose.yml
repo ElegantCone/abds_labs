@@ -24,6 +24,8 @@ x-clickhouse: &clickhouse
 x-keeper: &keeper
   image: clickhouse/clickhouse-keeper:${CLICKHOUSE_VERSION}
   mem_limit: 256m
+  environment:
+    CLICKHOUSE_DATA_DIR: /var/lib/clickhouse-keeper
 
 x-app-env: &app-env
   CLICKHOUSE_HOST: energosbyt-ch1
