@@ -17,7 +17,6 @@ public class DataGen {
     static int realtyCapacity = 1000;
     static DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private static final LocalDate FIRST_READING_DATE = LocalDate.of(2023, 11, 1);
     private static final LocalDate LAST_READING_DATE = LocalDate.of(2026, 10, 31);
     private static final YearMonth FIRST_INVOICE_MONTH = YearMonth.of(2023, 11);
     private static final YearMonth LAST_INVOICE_MONTH = YearMonth.of(2026, 10);
@@ -41,7 +40,7 @@ public class DataGen {
         generateGauges(dataDirectory);
         generateTariffs(dataDirectory);
         generateGaugeBindings(dataDirectory);
-        generateMeterReadings(dataDirectory);
+        calculateMonthlyConsumption();
         generateInvoices(dataDirectory);
     }
 
@@ -319,88 +318,19 @@ public class DataGen {
         }
     }
 
-    @Builder
-    record Meter(long id, long userId, long tariffId, long gaugeId, LocalDate readingDate, long dayKw, long nightKw,
-                 LocalDateTime createdAt) {
-        public static String getColumns() {
-            return "realty_id,user_id,tariff_id,gauge_id,reading_date,day_kw,night_kw,created_at";
-        }
-
-        @Override
-        @NonNull
-        public String toString() {
-            return escapeCsvSymbolsAndBuildLine(
-                    id,
-                    userId,
-                    tariffId,
-                    gaugeId,
-                    readingDate,
-                    dayKw,
-                    nightKw,
-                    formatter.format(createdAt));
-        }
-    }
-
-    private static void generateMeterReadings(Path dataDirectory) throws IOException {
-        try (var writer = createWriter(dataDirectory, "fact_meter_readings.csv", Meter.getColumns())) {
-            for (Realty realty : realties) {
-                long dayCumulative = random.nextInt(500, 30_001);
-                long nightCumulative = random.nextInt(200, 15_001);
-                double dayShare = profiles.get(realty.id()).dayShare();
-
-                GaugeReplacement replacement = replacements.get(realty.id());
-
-                for (var date = FIRST_READING_DATE; !date.isAfter(LAST_READING_DATE); date = date.plusDays(1)) {
-                    var meter = Meter.builder()
-                            .id(realty.id())
-                            .userId(realty.ownerId)
-                            .tariffId(realty.tariffId)
-                            .readingDate(date);
-
-                    if (replacement != null && date.equals(replacement.replacementDate())) {
-                        dayCumulative = 0;
-                        nightCumulative = 0;
-                    }
-
-                    meter.gaugeId(gaugeIdFor(realty, replacement, date));
-
-                    int totalConsumption = dailyConsumption(realty, date);
-
-                    int dayConsumption = Math.max(0, (int) Math.round(totalConsumption
-                            * Math.clamp(dayShare + random.nextDouble(-0.08, 0.08), 0.25, 0.9)));
-                    var totals = monthlyReadings.computeIfAbsent(
-                            new MonthlyKey(realty.id(), YearMonth.from(date)), key -> new long[2]);
-                    totals[0] += dayConsumption;
-                    totals[1] += totalConsumption - dayConsumption;
-
-                    dayCumulative += dayConsumption;
-                    nightCumulative += Math.max(0, totalConsumption - dayConsumption);
-
-                    LocalDateTime originalCreatedAt = date.atTime(random.nextInt(6, 20), random.nextInt(60), random.nextInt(60));
-
-                    if (random.nextDouble() < 0.03) {
-                        meter
-                                .dayKw(Math.max(0, dayCumulative + random.nextInt(-20, 51)))
-                                .nightKw(Math.max(0, nightCumulative + random.nextInt(-10, 31)))
-                                .createdAt(originalCreatedAt);
-
-                        write(writer, meter.build().toString());
-
-                        meter
-                                .createdAt(originalCreatedAt.plusMinutes(random.nextInt(10, 181)))
-                                .dayKw(dayCumulative)
-                                .nightKw(nightCumulative);
-
-
-                        write(writer, meter.build().toString());
-                    } else {
-                        meter
-                                .createdAt(originalCreatedAt)
-                                .dayKw(dayCumulative)
-                                .nightKw(nightCumulative);
-                        write(writer, meter.build().toString());
-                    }
+    private static void calculateMonthlyConsumption() {
+        for (Realty realty : realties) {
+            double dayShare = profiles.get(realty.id()).dayShare();
+            for (YearMonth month = FIRST_INVOICE_MONTH; !month.isAfter(LAST_INVOICE_MONTH); month = month.plusMonths(1)) {
+                long[] totals = new long[2];
+                for (int day = 1; day <= month.lengthOfMonth(); day++) {
+                    int total = dailyConsumption(realty, month.atDay(day));
+                    int daytime = (int) Math.round(total
+                            * Math.clamp(dayShare + random.nextDouble(-0.08, 0.08), 0.25, 0.9));
+                    totals[0] += daytime;
+                    totals[1] += total - daytime;
                 }
+                monthlyReadings.put(new MonthlyKey(realty.id(), month), totals);
             }
         }
     }

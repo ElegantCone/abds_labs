@@ -1,8 +1,6 @@
 package org.itmo.backend.api;
 
 import org.itmo.backend.clickhouse.CHServiceRepository;
-import org.itmo.backend.dto.Reading;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,14 +20,6 @@ public class RealtyController {
     @GetMapping("/{id}")
     public ResponseEntity<?> findById(@PathVariable("id") Long id) {
         return found(chServiceRepository.findRealtyById(id));
-    }
-
-    @PostMapping("/{id}/readings")
-    public ResponseEntity<?> readings(@PathVariable("id") Long id, @RequestBody Map<String, Object> fields) {
-        Reading reading = Reading.fromMap(fields);
-        var saved = chServiceRepository.saveReading(id, reading);
-        if (!saved) return notFound();
-        return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
     @GetMapping("/{id}/readings")
@@ -58,12 +48,15 @@ public class RealtyController {
         ));
     }
 
-    @PostMapping("/{id}/gauges")
-    public ResponseEntity<?> installGauge(@PathVariable("id") long id,
-                                         @RequestBody Map<String, Object> fields) {
-        long gaugeId = parseUnsigned(fields, "gauge_id");
-        var installed = chServiceRepository.installGauge(id, gaugeId);
-        if (!installed) return notFound();
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+    @GetMapping("/{id}/payments")
+    public ResponseEntity<?> getPayments(@PathVariable("id") long id,
+                                         @RequestParam Map<String, String> parameters) {
+        long limit = unsignedParameter(parameters, "limit", 10);
+        long offset = unsignedParameter(parameters, "offset", 0);
+        if (chServiceRepository.findRealtyById(id).isEmpty()) return notFound();
+        return ResponseEntity.ok(Map.of(
+                "payments", chServiceRepository.findPaymentsByRealty(id, limit, offset),
+                "count", chServiceRepository.countPaymentsByRealty(id)
+        ));
     }
 }

@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS fact_meter_readings
+CREATE TABLE IF NOT EXISTS fact_meter_readings ON CLUSTER energosbyt
 (
     realty_id    UInt64,
     user_id      UInt64,
@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS fact_meter_readings
     night_kw     UInt32,
     created_at   DateTime
 )
-ENGINE = ReplacingMergeTree(created_at)
+ENGINE = ReplicatedReplacingMergeTree('/clickhouse/tables/{shard}/fact_meter_readings', '{replica}', created_at)
 PARTITION BY toYYYYMM(reading_date)
-ORDER BY (realty_id, gauge_id, reading_date);
+ORDER BY (realty_id, reading_date);
+
+CREATE TABLE IF NOT EXISTS fact_meter_readings_dist ON CLUSTER energosbyt AS fact_meter_readings
+ENGINE = Distributed('energosbyt', currentDatabase(), 'fact_meter_readings', (realty_id - 1) % 3);
