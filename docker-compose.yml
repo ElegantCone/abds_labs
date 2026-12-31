@@ -28,8 +28,8 @@ x-keeper: &keeper
     CLICKHOUSE_DATA_DIR: /var/lib/clickhouse-keeper
 
 x-app-env: &app-env
-  CLICKHOUSE_HOST: energosbyt-ch1
-  CLICKHOUSE_HTTP_PORT: 8123
+  CLICKHOUSE_HOST: ${CLICKHOUSE_INTERNAL_HOST}
+  CLICKHOUSE_HTTP_PORT: ${CLICKHOUSE_INTERNAL_HTTP_PORT}
 
 services:
   energosbyt_keeper1:
@@ -217,3 +217,55 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx256m
     command: ["--streamer"]
     stop_grace_period: 30s
+
+  energosbyt_airflow_db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${AIRFLOW_DB_USER}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_DB: ${AIRFLOW_DB_NAME}
+    volumes:
+      - ${LAB2_VOLUME_DIR}/airflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  energosbyt_airflow:
+    build: ./configs/airflow
+    depends_on:
+      energosbyt_airflow_db:
+        condition: service_healthy
+      energosbyt_ch1:
+        condition: service_started
+    ports:
+      - "${AIRFLOW_PORT}:8080"
+    environment:
+      <<: *app-env
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE}
+      AIRFLOW_USER: ${AIRFLOW_USER}
+      AIRFLOW_PASSWORD: ${AIRFLOW_PASSWORD}
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@energosbyt_airflow_db/${AIRFLOW_DB_NAME}
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: 2
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Moscow
+      AIRFLOW__SCHEDULER__CREATE_CRON_DATA_INTERVALS: "true"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_USER}:admin
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/passwords.json
+      AIRFLOW__API__WORKERS: 1
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ./configs/airflow/connections.json:/opt/airflow/templates/connections.json:ro
+      - ./configs/airflow/passwords.json:/opt/airflow/templates/passwords.json:ro
+      - ${LAB2_VOLUME_DIR}/airflow-logs:/opt/airflow/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s

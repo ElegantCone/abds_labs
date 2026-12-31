@@ -6,6 +6,7 @@ COMPOSE = docker compose --env-file "$(ENV_FILE)"
 CLUSTER = ./initdb/scripts/run_sql.sh
 
 .PHONY: run rund stop setup schema kafka-schema gen load teardown streamer-start streamer-stop
+.PHONY: airflow-wait demo-orphan demo-fix
 .DEFAULT_GOAL := run
 
 run:
@@ -28,7 +29,7 @@ setup:
 	$(MAKE) gen
 	$(MAKE) load
 
-schema kafka-schema load:
+schema kafka-schema load airflow-wait demo-orphan demo-fix:
 	$(CLUSTER) $@
 
 gen:
