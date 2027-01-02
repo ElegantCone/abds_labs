@@ -11,6 +11,8 @@ nodes='energosbyt_ch1 energosbyt_ch2 energosbyt_ch3 energosbyt_ch4 energosbyt_ch
 topics='gauges_shard1 payments_shard1
         gauges_shard2 payments_shard2
         gauges_shard3 payments_shard3'
+demo_payment="realty_id = 1000001 AND user_id = 1000001 AND price = 12345
+    AND invoice_deadline = '2023-12-10' AND created_at = '2023-12-09 12:00:00'"
 
 compose() {
     docker compose --env-file "$env_file" "$@"
@@ -74,12 +76,17 @@ case ${1:-} in
     volumes)
         umask 000
         mkdir -p "$LAB2_VOLUME_DIR/kafka" "$LAB2_VOLUME_DIR/grafana" "$LAB2_VOLUME_DIR/prometheus"
+        mkdir -p "$LAB2_VOLUME_DIR/airflow-logs"
+        ;;
+    airflow-wait)
+        wait_for curl -fs --max-time 3 "http://localhost:$AIRFLOW_PORT/healthz" -o /dev/null
+        echo "Airflow готов: http://localhost:$AIRFLOW_PORT"
         ;;
     schema)
         echo "Создаём таблицы на кластере..."
         wait_for cluster_ready
         ch energosbyt_ch1 default --query "CREATE DATABASE IF NOT EXISTS \`$CLICKHOUSE_DATABASE\` ON CLUSTER energosbyt"
-        set -- $tables fact_meter_readings fact_payments
+        set -- $tables fact_meter_readings fact_payments mart_billing bad_payments
         for table in "$@"; do
             sql_file="initdb/ddl/$table.sql"
             echo "==> Выполняю: $sql_file"
@@ -123,6 +130,18 @@ case ${1:-} in
                 --query "INSERT INTO ${table}_dist FORMAT CSVWithNames" < "$data_dir/$table.csv"
         done
         ;;
+    demo-orphan)
+        ch energosbyt_ch1 "$CLICKHOUSE_DATABASE" --distributed_foreground_insert=1 \
+            --insert_quorum=2 --insert_deduplicate=0 --query "
+            INSERT INTO fact_payments_dist
+            SELECT 1000001, 1000001, 12345, toDate('2023-12-10'), toDateTime('2023-12-09 12:00:00')
+            WHERE NOT EXISTS (SELECT 1 FROM fact_payments_dist WHERE $demo_payment)"
+        ;;
+    demo-fix)
+        ch energosbyt_ch1 "$CLICKHOUSE_DATABASE" --mutations_sync=2 --query "
+            ALTER TABLE fact_payments ON CLUSTER energosbyt
+            DELETE IN PARTITION 202312 WHERE $demo_payment"
+        ;;
     teardown)
         echo "Удаляем таблицы на кластере..."
         ch energosbyt_ch1 default --query "DROP DATABASE IF EXISTS \`$CLICKHOUSE_DATABASE\` ON CLUSTER energosbyt SYNC"
@@ -146,7 +165,7 @@ case ${1:-} in
         wait_for cluster_ready
         ;;
     *)
-        echo "Usage: $0 volumes|schema|kafka-schema|load|teardown" >&2
+        echo "Usage: $0 volumes|schema|kafka-schema|load|airflow-wait|demo-orphan|demo-fix|teardown" >&2
         exit 2
         ;;
 esac
